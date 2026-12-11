@@ -1,0 +1,504 @@
+// Beyond Alliance — Service Complaint Management
+// Prisma ORM 7 schema (PostgreSQL). Connection URL lives in prisma.config.ts.
+// CHECK constraints and the complaint reference sequence are added in the
+// hand-reviewed migration SQL (Prisma does not model CHECK constraints).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum UserRole {
+  ADMIN
+  COORDINATOR
+  TECHNICIAN
+
+  @@map("user_role")
+}
+
+enum TechnicianAvailability {
+  AVAILABLE
+  ON_LEAVE
+  OFF_DUTY
+
+  @@map("technician_availability")
+}
+
+enum SystemType {
+  LIGHTING_AUTOMATION
+  HOME_THEATRE
+  AUDIO
+  MOTORISED_CURTAINS
+  OTHER
+
+  @@map("system_type")
+}
+
+enum ContractType {
+  WARRANTY
+  AMC
+
+  @@map("contract_type")
+}
+
+enum ComplaintSource {
+  PHONE
+  WHATSAPP
+  OTHER
+
+  @@map("complaint_source")
+}
+
+enum ComplaintCategory {
+  NOT_WORKING
+  INTERMITTENT_FAULT
+  CONTROL_OR_APP_ISSUE
+  CONNECTIVITY
+  AUDIO_VIDEO_QUALITY
+  MECHANICAL
+  OTHER
+
+  @@map("complaint_category")
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+
+  @@map("priority")
+}
+
+enum ComplaintStatus {
+  OPEN
+  AWAITING_APPROVAL
+  ASSIGNED
+  IN_PROGRESS
+  ON_HOLD
+  RESOLVED
+  CLOSED
+  REOPENED
+  CANCELLED
+
+  @@map("complaint_status")
+}
+
+enum CoverageClassification {
+  UNDER_WARRANTY
+  UNDER_AMC
+  PAID_SERVICE
+  MANUAL_VERIFICATION
+
+  @@map("coverage_classification")
+}
+
+enum ApprovalStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("approval_status")
+}
+
+enum HoldReason {
+  AWAITING_PARTS
+  CUSTOMER_UNAVAILABLE
+  AWAITING_APPROVAL
+  OTHER
+
+  @@map("hold_reason")
+}
+
+enum AssignmentStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REMOVED
+  COMPLETED
+
+  @@map("assignment_status")
+}
+
+enum VisitOutcome {
+  SCHEDULED
+  RESOLVED_ON_VISIT
+  FOLLOW_UP_REQUIRED
+  AWAITING_PARTS
+  CANNOT_REPRODUCE
+  CUSTOMER_UNAVAILABLE
+  CANCELLED
+
+  @@map("visit_outcome")
+}
+
+enum EstimateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUPERSEDED
+
+  @@map("estimate_status")
+}
+
+enum ContactMethod {
+  PHONE
+  WHATSAPP
+  IN_PERSON
+
+  @@map("contact_method")
+}
+
+enum ConfirmationOutcome {
+  ACCEPTED
+  REJECTED
+  NO_RESPONSE
+
+  @@map("confirmation_outcome")
+}
+
+// ---------- Tables ----------
+
+model User {
+  id           String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String                  @db.VarChar(120)
+  email        String                  @unique @db.VarChar(254)
+  passwordHash String                  @map("password_hash")
+  role         UserRole
+  availability TechnicianAvailability? // only meaningful for technicians
+  isActive     Boolean                 @default(true) @map("is_active")
+  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // My Profile (all optional). Email, role and status are not self-editable.
+  phone             String?   @db.VarChar(20)
+  bio               String?   @db.VarChar(280)
+  avatarUrl         String?   @map("avatar_url") @db.VarChar(500)
+  avatarStorageKey  String?   @map("avatar_storage_key") @db.VarChar(300)
+  // Tokens issued before this moment are rejected (set on password change or reset).
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(3)
+
+  assignments         ComplaintAssignment[]    @relation("AssignmentTechnician")
+  assignmentsMade     ComplaintAssignment[]    @relation("AssignmentAssignedBy")
+  visits              ServiceVisit[]           @relation("VisitTechnician")
+  complaintsCreated   Complaint[]              @relation("ComplaintCreatedBy")
+  currentComplaints   Complaint[]              @relation("ComplaintCurrentTechnician")
+  coverageEvaluations Complaint[]              @relation("CoverageEvaluatedBy")
+  escalations         Complaint[]              @relation("EscalatedBy")
+  statusChanges       ComplaintStatusHistory[]
+  approvalsRequested  ServiceApproval[]        @relation("ApprovalRequestedBy")
+  approvalsRecorded   ServiceApproval[]        @relation("ApprovalDecisionRecordedBy")
+  confirmations       ResolutionConfirmation[]
+  customersCreated    Customer[]
+  contractsCreated    ServiceContract[]
+  visitsCreated       ServiceVisit[]           @relation("VisitCreatedBy")
+  activities          ActivityLog[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model Customer {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @db.VarChar(160)
+  phone       String   @unique @db.VarChar(20)
+  altPhone    String?  @map("alt_phone") @db.VarChar(20)
+  email       String?  @db.VarChar(254)
+  notes       String?
+  createdById String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy  User       @relation(fields: [createdById], references: [id])
+  properties Property[]
+
+  @@index([name])
+  @@map("customers")
+}
+
+model Property {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId  String   @map("customer_id") @db.Uuid
+  label       String   @db.VarChar(120) // e.g. "Juhu apartment"
+  addressLine String   @map("address_line") @db.VarChar(300)
+  city        String   @db.VarChar(80)
+  postcode    String?  @db.VarChar(12)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  systems  InstalledSystem[]
+
+  @@index([customerId])
+  @@map("properties")
+}
+
+model InstalledSystem {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  propertyId   String     @map("property_id") @db.Uuid
+  systemType   SystemType @map("system_type")
+  name         String     @db.VarChar(120) // e.g. "Living room lighting"
+  brand        String?    @db.VarChar(80)
+  model        String?    @db.VarChar(80)
+  serialNumber String?    @map("serial_number") @db.VarChar(80)
+  installedOn  DateTime?  @map("installed_on") @db.Date
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property   Property          @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  contracts  ServiceContract[]
+  complaints Complaint[]
+
+  @@index([propertyId])
+  @@map("installed_systems")
+}
+
+model ServiceContract {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  installedSystemId String       @map("installed_system_id") @db.Uuid
+  contractType      ContractType @map("contract_type")
+  contractRef       String?      @map("contract_ref") @db.VarChar(60)
+  startDate         DateTime     @map("start_date") @db.Date
+  endDate           DateTime     @map("end_date") @db.Date
+  coversLabour      Boolean      @default(true) @map("covers_labour")
+  coversParts       Boolean      @default(true) @map("covers_parts")
+  coversVisit       Boolean      @default(true) @map("covers_visit")
+  terms             String?
+  createdById       String       @map("created_by") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  installedSystem InstalledSystem @relation(fields: [installedSystemId], references: [id], onDelete: Restrict)
+  createdBy       User            @relation(fields: [createdById], references: [id])
+  complaints      Complaint[]
+
+  @@index([installedSystemId, contractType, endDate], map: "service_contracts_system_type_end_idx")
+  @@index([endDate])
+  @@map("service_contracts")
+}
+
+model Complaint {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference          String            @unique @default(dbgenerated("next_complaint_reference()")) @db.VarChar(20)
+  installedSystemId  String            @map("installed_system_id") @db.Uuid
+  relatedComplaintId String?           @map("related_complaint_id") @db.Uuid
+  source             ComplaintSource
+  category           ComplaintCategory
+  description        String
+  priority           Priority
+  status             ComplaintStatus   @default(OPEN)
+  holdReason         HoldReason?       @map("hold_reason")
+  approvalStatus     ApprovalStatus    @default(NOT_REQUIRED) @map("approval_status")
+
+  // Coverage decision, frozen at evaluation time (snapshot of contract terms).
+  coverageClassification CoverageClassification @map("coverage_classification")
+  coverageContractId     String?                @map("coverage_contract_id") @db.Uuid
+  coverageContractType   ContractType?          @map("coverage_contract_type")
+  coverageStartDate      DateTime?              @map("coverage_start_date") @db.Date
+  coverageEndDate        DateTime?              @map("coverage_end_date") @db.Date
+  coverageCoversLabour   Boolean?               @map("coverage_covers_labour")
+  coverageCoversParts    Boolean?               @map("coverage_covers_parts")
+  coverageCoversVisit    Boolean?               @map("coverage_covers_visit")
+  coverageNote           String?                @map("coverage_note")
+  coverageEvaluatedAt    DateTime               @map("coverage_evaluated_at") @db.Timestamptz(3)
+  coverageEvaluatedById  String                 @map("coverage_evaluated_by") @db.Uuid
+  coverageOverridden     Boolean                @default(false) @map("coverage_overridden")
+
+  currentTechnicianId String?   @map("current_technician_id") @db.Uuid
+  isEscalated         Boolean   @default(false) @map("is_escalated")
+  escalatedAt         DateTime? @map("escalated_at") @db.Timestamptz(3)
+  escalatedById       String?   @map("escalated_by") @db.Uuid
+  escalationReason    String?   @map("escalation_reason")
+  reopenCount         Int       @default(0) @map("reopen_count")
+  firstRespondedAt    DateTime? @map("first_responded_at") @db.Timestamptz(3)
+  resolvedAt          DateTime? @map("resolved_at") @db.Timestamptz(3)
+  closedAt            DateTime? @map("closed_at") @db.Timestamptz(3)
+  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancellationReason  String?   @map("cancellation_reason")
+  version             Int       @default(1)
+  createdById         String    @map("created_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  installedSystem     InstalledSystem          @relation(fields: [installedSystemId], references: [id], onDelete: Restrict)
+  relatedComplaint    Complaint?               @relation("RelatedComplaint", fields: [relatedComplaintId], references: [id], onDelete: SetNull)
+  linkedComplaints    Complaint[]              @relation("RelatedComplaint")
+  coverageContract    ServiceContract?         @relation(fields: [coverageContractId], references: [id], onDelete: SetNull)
+  coverageEvaluatedBy User                     @relation("CoverageEvaluatedBy", fields: [coverageEvaluatedById], references: [id])
+  currentTechnician   User?                    @relation("ComplaintCurrentTechnician", fields: [currentTechnicianId], references: [id])
+  escalatedBy         User?                    @relation("EscalatedBy", fields: [escalatedById], references: [id])
+  createdBy           User                     @relation("ComplaintCreatedBy", fields: [createdById], references: [id])
+  assignments         ComplaintAssignment[]
+  visits              ServiceVisit[]
+  statusHistory       ComplaintStatusHistory[]
+  approvals           ServiceApproval[]
+  confirmations       ResolutionConfirmation[]
+  activities          ActivityLog[]
+
+  @@index([status, priority])
+  @@index([installedSystemId, createdAt])
+  @@index([currentTechnicianId, status])
+  @@index([coverageClassification])
+  @@index([createdAt])
+  @@map("complaints")
+}
+
+model ComplaintAssignment {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  complaintId    String           @map("complaint_id") @db.Uuid
+  technicianId   String           @map("technician_id") @db.Uuid
+  assignedById   String           @map("assigned_by") @db.Uuid
+  status         AssignmentStatus @default(PENDING)
+  // TRUE while the assignment is current, NULL afterwards. With the unique
+  // constraint below this allows only one active assignment per complaint
+  // (NULLs are distinct in a UNIQUE constraint).
+  activeFlag     Boolean?         @default(true) @map("active_flag")
+  assignedAt     DateTime         @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  respondedAt    DateTime?        @map("responded_at") @db.Timestamptz(3)
+  responseReason String?          @map("response_reason")
+  endedAt        DateTime?        @map("ended_at") @db.Timestamptz(3)
+  endReason      String?          @map("end_reason")
+
+  complaint  Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  technician User      @relation("AssignmentTechnician", fields: [technicianId], references: [id])
+  assignedBy User      @relation("AssignmentAssignedBy", fields: [assignedById], references: [id])
+
+  @@unique([complaintId, activeFlag])
+  @@index([technicianId, status])
+  @@map("complaint_assignments")
+}
+
+model ServiceVisit {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  complaintId      String       @map("complaint_id") @db.Uuid
+  technicianId     String       @map("technician_id") @db.Uuid
+  scheduledAt      DateTime     @map("scheduled_at") @db.Timestamptz(3)
+  outcome          VisitOutcome @default(SCHEDULED)
+  diagnosis        String?
+  workPerformed    String?      @map("work_performed")
+  partsRequired    String?      @map("parts_required")
+  followUpRequired Boolean      @default(false) @map("follow_up_required")
+  followUpNotes    String?      @map("follow_up_notes")
+  completedAt      DateTime?    @map("completed_at") @db.Timestamptz(3)
+  createdById      String       @map("created_by") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  complaint  Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  technician User      @relation("VisitTechnician", fields: [technicianId], references: [id])
+  createdBy  User      @relation("VisitCreatedBy", fields: [createdById], references: [id])
+
+  @@index([complaintId])
+  @@index([technicianId, scheduledAt])
+  @@map("service_visits")
+}
+
+model ComplaintStatusHistory {
+  id          BigInt           @id @default(autoincrement())
+  complaintId String           @map("complaint_id") @db.Uuid
+  fromStatus  ComplaintStatus? @map("from_status")
+  toStatus    ComplaintStatus  @map("to_status")
+  changedById String           @map("changed_by") @db.Uuid
+  reason      String?
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  changedBy User      @relation(fields: [changedById], references: [id])
+
+  @@index([complaintId, createdAt])
+  @@map("complaint_status_history")
+}
+
+model ServiceApproval {
+  id                     String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  complaintId            String          @map("complaint_id") @db.Uuid
+  estimatedAmount        Decimal         @map("estimated_amount") @db.Decimal(10, 2)
+  currency               String          @default("INR") @db.Char(3)
+  description            String
+  status                 EstimateStatus  @default(PENDING)
+  // TRUE while PENDING, NULL otherwise: at most one pending estimate per complaint.
+  pendingFlag            Boolean?        @default(true) @map("pending_flag")
+  requestedById          String          @map("requested_by") @db.Uuid
+  requestedAt            DateTime        @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedAt              DateTime?       @map("decided_at") @db.Timestamptz(3)
+  decisionRecordedById   String?         @map("decision_recorded_by") @db.Uuid
+  decisionMethod         ContactMethod?  @map("decision_method")
+  customerRemarks        String?         @map("customer_remarks")
+
+  complaint          Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  requestedBy        User      @relation("ApprovalRequestedBy", fields: [requestedById], references: [id])
+  decisionRecordedBy User?     @relation("ApprovalDecisionRecordedBy", fields: [decisionRecordedById], references: [id])
+
+  @@unique([complaintId, pendingFlag])
+  @@index([complaintId, requestedAt])
+  @@map("service_approvals")
+}
+
+model ResolutionConfirmation {
+  id               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  complaintId      String              @map("complaint_id") @db.Uuid
+  outcome          ConfirmationOutcome
+  method           ContactMethod
+  customerFeedback String?             @map("customer_feedback")
+  recordedById     String              @map("recorded_by") @db.Uuid
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  complaint  Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  recordedBy User      @relation(fields: [recordedById], references: [id])
+
+  @@index([complaintId, createdAt])
+  @@map("resolution_confirmations")
+}
+
+// Configurable SLA targets per priority (demo values are ASSUMPTIONS).
+model SlaTarget {
+  priority          Priority @id
+  responseMinutes   Int      @map("response_minutes")
+  resolutionMinutes Int      @map("resolution_minutes")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("sla_targets")
+}
+
+// Accountability for actions that are not status changes
+// (escalation, coverage override, user/customer/contract changes).
+model ActivityLog {
+  id          BigInt   @id @default(autoincrement())
+  actorId     String   @map("actor_id") @db.Uuid
+  complaintId String?  @map("complaint_id") @db.Uuid
+  entityType  String   @map("entity_type") @db.VarChar(40)
+  entityId    String   @map("entity_id") @db.VarChar(40)
+  action      String   @db.VarChar(60)
+  details     Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor     User       @relation(fields: [actorId], references: [id])
+  complaint Complaint? @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+
+  @@index([complaintId, createdAt])
+  @@index([entityType, entityId])
+  @@map("activity_log")
+}
+
+/// Forgot-password tokens. Only the SHA-256 hash is stored; single use; short expiry.
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_reset_tokens")
+}
