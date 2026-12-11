@@ -1,0 +1,1 @@
+select (select count(*) from users)||','||(select count(*) from complaints)||','||(select count(*) from customers)||','||(select count(*) from complaint_status_history)||','||(select md5(string_agg(password_hash||email||role::text, '' order by id)) from users);
