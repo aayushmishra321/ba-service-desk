@@ -1,0 +1,59 @@
+{
+  "name": "ba-complaints-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Beyond Alliance service complaint management API",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test --test-concurrency=1 \"src/**/*.test.ts\"",
+    "test:unit": "node --test src/domain/domain.test.ts src/lib/password.test.ts src/modules/profile/profile.test.ts src/lib/cloudinary.test.ts src/modules/auth/passwordReset.test.ts src/config/env.test.ts",
+    "test:schema": "bash prisma/tests/verify-schema.sh",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "prisma db execute --file prisma/seed.sql",
+    "db:reset": "prisma migrate reset --force",
+    "prisma:generate": "prisma generate",
+    "test:seed": "bash prisma/tests/verify-seed.sh",
+    "test:profile-migration": "bash prisma/tests/verify-profile-migration.sh",
+    "cloudinary:check": "tsx --env-file=.env scripts/cloudinary-check.ts",
+    "avatars:migrate": "tsx --env-file=.env scripts/migrate-avatars-to-cloudinary.ts",
+    "test:reset-migration": "bash prisma/tests/verify-reset-migration.sh"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.9.0",
+    "@prisma/client": "^7.9.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "jose": "^6.0.0",
+    "nodemailer": "^7.0.0",
+    "pino": "^10.0.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^6.4.17",
+    "@types/supertest": "^6.0.3",
+    "dotenv": "^17.0.0",
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0",
+    "prisma": "^7.9.0",
+    "supertest": "^7.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.56.0"
+  }
+}
