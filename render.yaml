@@ -1,0 +1,61 @@
+# Render Blueprint: API + managed PostgreSQL. (Not deployed or verified from this workspace.)
+databases:
+  - name: ba-service-desk-db
+    plan: free
+    databaseName: ba_service_desk_v3
+    user: ba_app
+    postgresMajorVersion: "18"
+
+services:
+  - type: web
+    name: ba-service-desk-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    # Replace `npm install` with `npm ci` once package-lock.json is committed.
+    buildCommand: npm install && npm run build && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ba-service-desk-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: TRUST_PROXY
+        value: "1"
+      - key: CORS_ORIGIN
+        sync: false # set to the Vercel URL, e.g. https://ba-service-desk.vercel.app
+      - key: AVATAR_STORAGE
+        value: cloudinary # Render's disk is ephemeral; keep profile photos in Cloudinary
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: ba-service-desk/avatars
+      - key: FRONTEND_URL
+        sync: false # https URL of the frontend, used in password reset links
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: PASSWORD_RESET_EXPIRY_MINUTES
+        value: "15"
