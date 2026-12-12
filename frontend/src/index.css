@@ -1,0 +1,229 @@
+@import "tailwindcss";
+
+/* =========================================================================
+   BA Service Desk design system
+   Semantic tokens live in :root; @theme maps them to Tailwind utilities so
+   pages use names (bg-surface, text-muted, border-line) instead of hex codes.
+   ========================================================================= */
+
+:root {
+  /* Colour */
+  --ba-canvas: #eef2f9;
+  --ba-surface: #ffffff;
+  --ba-surface-muted: #f6f8fb;
+  --ba-navy: #14243d;
+  --ba-navy-2: #1c3150;
+  --ba-primary: #4263eb;
+  --ba-primary-strong: #3451d1;
+  --ba-primary-soft: #edf1fe;
+  --ba-teal: #0d9488;
+  --ba-teal-text: #0f766e;
+  --ba-text: #14243d;
+  --ba-text-muted: #56657c; /* 4.9:1 on the canvas, 5.6:1 on white */
+  --ba-border: #dce4ef;
+  --ba-border-strong: #c9d3e1;
+  --ba-success: #15803d;
+  --ba-warning: #d97706;
+  --ba-warning-text: #b45309;
+  --ba-danger: #dc2626;
+
+  /* Sidebar */
+  --ba-sidebar-start: #101c36;
+  --ba-sidebar-end: #1d3d68;
+
+  /* Glass surfaces (restrained: readable first) */
+  --ba-glass-bg: rgba(255, 255, 255, 0.78);
+  --ba-glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --ba-glass-border: rgba(255, 255, 255, 0.85);
+  --ba-glass-blur: 16px;
+
+  /* Elevation */
+  --ba-shadow-sm: 0 1px 2px rgba(20, 36, 61, 0.06), 0 1px 1px rgba(20, 36, 61, 0.03);
+  --ba-shadow-md: 0 1px 2px rgba(20, 36, 61, 0.05), 0 8px 24px -8px rgba(20, 36, 61, 0.12);
+  --ba-shadow-lg: 0 2px 4px rgba(20, 36, 61, 0.05), 0 24px 48px -16px rgba(20, 36, 61, 0.22);
+
+  /* Radius & motion */
+  --ba-radius-sm: 8px;
+  --ba-radius-md: 12px;
+  --ba-radius-lg: 16px;
+  --ba-radius-xl: 20px;
+  --ba-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ba-fast: 150ms;
+  --ba-base: 200ms;
+}
+
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-canvas: var(--ba-canvas);
+  --color-surface: var(--ba-surface);
+  --color-surface-muted: var(--ba-surface-muted);
+  --color-navy: var(--ba-navy);
+  --color-navy-2: var(--ba-navy-2);
+  --color-ink: var(--ba-text);
+  --color-muted: var(--ba-text-muted);
+  --color-line: var(--ba-border);
+  --color-line-strong: var(--ba-border-strong);
+  --color-primary: var(--ba-primary);
+  --color-primary-strong: var(--ba-primary-strong);
+  --color-primary-soft: var(--ba-primary-soft);
+  --color-teal: var(--ba-teal);
+  --color-teal-text: var(--ba-teal-text);
+  --color-success: var(--ba-success);
+  --color-warning: var(--ba-warning);
+  --color-warning-text: var(--ba-warning-text);
+  --color-danger: var(--ba-danger);
+
+  /* Legacy accent scale (kept so existing classes resolve to the new primary). */
+  --color-accent-50: #f2f5fe;
+  --color-accent-100: #dfe6fd;
+  --color-accent-600: #4263eb;
+  --color-accent-700: #3b5bdb;
+  --color-accent-800: #2f4ab8;
+
+  --shadow-card: var(--ba-shadow-md);
+  --shadow-pop: var(--ba-shadow-lg);
+  --radius-card: var(--ba-radius-lg);
+}
+
+@layer base {
+  html {
+    color: var(--ba-text);
+    background-color: var(--ba-canvas);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply text-sm leading-6;
+    min-height: 100vh;
+    /* Controlled blue-grey gradient; fixed so glass panels have something to frost. */
+    background:
+      radial-gradient(ellipse at 90% 0%, rgba(127, 156, 240, 0.16), transparent 42%),
+      radial-gradient(900px 500px at -10% 110%, rgba(13, 148, 136, 0.06), transparent 60%),
+      linear-gradient(145deg, #f8faff, #e8eef8);
+    background-attachment: fixed;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ba-primary);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: rgba(66, 99, 235, 0.18);
+  }
+}
+
+@layer components {
+  /* Frosted panel: navigation, summary cards, dialogs, floating panels. */
+  .glass {
+    background: var(--ba-glass-bg);
+    border: 1px solid var(--ba-glass-border);
+    box-shadow: var(--ba-shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(var(--ba-glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--ba-glass-blur)) saturate(140%);
+  }
+  .glass-strong {
+    background: var(--ba-glass-bg-strong);
+    border: 1px solid var(--ba-glass-border);
+    box-shadow: var(--ba-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
+  }
+  /* Dark navy navigation column. */
+  .premium-sidebar {
+    background:
+      radial-gradient(120% 60% at 0% 0%, rgba(91, 124, 246, 0.14), transparent 60%),
+      linear-gradient(165deg, var(--ba-sidebar-start), var(--ba-sidebar-end));
+  }
+  /* Frosted sign-in card. */
+  .login-glass-card {
+    background: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 28px;
+    box-shadow: 0 24px 64px rgba(25, 45, 90, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+  }
+  /* Decorative curves in the lower-right of KPI cards; colour comes from currentColor. */
+  .metric-curve {
+    position: absolute;
+    right: -8px;
+    bottom: -6px;
+    width: 132px;
+    height: 72px;
+    pointer-events: none;
+  }
+  /* Opaque surface for tables, forms and dense operational data. */
+  .surface {
+    background: var(--ba-surface);
+    border: 1px solid var(--ba-border);
+    box-shadow: var(--ba-shadow-sm);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, #e8edf4 0%, #f3f6fa 50%, #e8edf4 100%);
+    background-size: 200% 100%;
+    animation: ba-shimmer 1.4s linear infinite;
+    border-radius: 6px;
+  }
+  .ba-transition {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: var(--ba-fast);
+    transition-timing-function: var(--ba-ease);
+  }
+  .lift {
+    transition: transform var(--ba-base) var(--ba-ease), box-shadow var(--ba-base) var(--ba-ease), border-color var(--ba-base) var(--ba-ease);
+  }
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ba-shadow-lg);
+  }
+  .animate-in {
+    animation: ba-fade-up var(--ba-base) var(--ba-ease) both;
+  }
+  .bar-grow {
+    transform-origin: bottom;
+    animation: ba-grow 400ms var(--ba-ease) both;
+  }
+  .bar-grow-x {
+    transform-origin: left;
+    animation: ba-grow-x 400ms var(--ba-ease) both;
+  }
+  /* Radix dialog / dropdown / tooltip motion */
+  .ba-overlay[data-state='open'] { animation: ba-fade var(--ba-base) var(--ba-ease); }
+  .ba-overlay[data-state='closed'] { animation: ba-fade var(--ba-fast) var(--ba-ease) reverse; }
+  .ba-pop[data-state='open'] { animation: ba-pop var(--ba-base) var(--ba-ease); }
+  .ba-pop[data-state='closed'] { animation: ba-fade var(--ba-fast) var(--ba-ease) reverse; }
+  .ba-menu[data-state='open'] { animation: ba-menu var(--ba-fast) var(--ba-ease); }
+}
+
+/* Where frosting is unsupported, fall back to near-opaque white (still readable). */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgba(255, 255, 255, 0.96); }
+  .glass-strong { background: #ffffff; }
+  .login-glass-card { background: #ffffff; }
+}
+
+@keyframes ba-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes ba-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ba-fade-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ba-pop { from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes ba-menu { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes ba-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes ba-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .lift:hover { transform: none; }
+}
