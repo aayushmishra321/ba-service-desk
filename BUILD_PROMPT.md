@@ -1,6 +1,6 @@
 # 5. Exact AI Build Prompt
 
-**Provenance (read first).** The AI assistant (Claude) wrote this prompt on 2026-12-12, in the same session as the Phase 1 analysis. It was written before any API or frontend code and then used as the implementation specification for `backend/src/modules`, `backend/prisma/seed.ts` and `frontend/`. The domain layer (`backend/src/domain`), the Prisma schema and the migration were written slightly earlier in that session, during the database design step; this prompt describes them as they already existed. The text below is the prompt as used. If it changes later, the change is noted in `AI_REVIEW_LOG.md` rather than rewritten here.
+**Provenance (read first).** The AI assistant (Claude) wrote this prompt on 2026-12-12, in the same session as the Phase 1 analysis. It was written before any API or frontend code and then used as the implementation specification for `backend/src/modules`, `backend/prisma/seed.ts` and `frontend/`. The domain layer (`backend/src/domain`), the Prisma schema and the migration were written slightly earlier in that session, during the database design step; this prompt describes them as they already existed. The text below is the prompt as used.
 
 ---
 

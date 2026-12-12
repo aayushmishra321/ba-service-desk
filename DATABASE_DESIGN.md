@@ -1,6 +1,6 @@
 # 4. Database Design (PostgreSQL)
 
-Source of truth: `backend/prisma/schema.prisma` plus the migration `backend/prisma/migrations/20261212000000_init/migration.sql`. The migration adds what Prisma cannot model: CHECK constraints and the complaint-reference generator. `backend/prisma/tests/verify-schema.sh` checks the migration against a real PostgreSQL server. The 31 checks it runs are listed in `TEST_REPORT.md`.
+Source of truth: `backend/prisma/schema.prisma` plus the migration `backend/prisma/migrations/20261212000000_init/migration.sql`. The migration adds what Prisma cannot model: CHECK constraints and the complaint-reference generator. `backend/prisma/tests/verify-schema.sh` checks the migration against a real PostgreSQL server.
 
 ## Entity relationship diagram
 

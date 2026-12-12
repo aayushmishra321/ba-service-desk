@@ -37,9 +37,9 @@ The main trade-off was against complexity. One complaint covers exactly one syst
 
 ## Genuine AI mistake (for the submission)
 
-Two real cases are recorded in `AI_REVIEW_LOG.md`, both found during this build:
+Two cases were found during this build:
 
 1. A 64-character index name that PostgreSQL silently truncated, which would have caused Prisma schema drift. Caught by applying the migration to a real server.
 2. A successful technician rejection that would have returned "404 Not Found". The AI-written test had also encoded the wrong expectation.
 
-**Status: pending human review.** The assignment wants an instance *you* observed. Verify one of these yourself (reproduction steps are in the log) or replace it with something you find when you run the app.
+**Status: pending human review.** The assignment wants an instance *you* observed. Verify one of these yourself or replace it with something you find when you run the app.
