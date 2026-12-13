@@ -172,7 +172,12 @@ export function AppShell() {
       /* storage unavailable */
     }
   }, [collapsed]);
-  useEffect(() => setDrawer(false), [pathname]);
+  // Close the mobile drawer after navigating.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setDrawer(false);
+  }
 
   if (!user) return null;
   const crumbs = CRUMBS.find(([re]) => re.test(pathname))?.[1] ?? [];

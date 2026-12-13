@@ -50,11 +50,14 @@ if (env.AVATAR_STORAGE !== 'cloudinary') console.log('NOTE  AVATAR_STORAGE is no
 
 try {
   const { url, publicId } = await cloudinaryProvider.client.upload(testPng(), 'image/png');
-  url.startsWith('https://') ? pass(`signed upload accepted -> ${publicId}`) : fail(`upload URL is not HTTPS: ${url}`);
+  if (url.startsWith('https://')) pass(`signed upload accepted -> ${publicId}`);
+  else fail(`upload URL is not HTTPS: ${url}`);
   const got = await fetch(url);
-  got.ok && /^image\//.test(got.headers.get('content-type') ?? '')
-    ? pass(`image delivered over HTTPS (${got.headers.get('content-type')}, ${(await got.arrayBuffer()).byteLength} bytes)`)
-    : fail(`delivery returned ${got.status} ${got.headers.get('content-type')}`);
+  if (got.ok && /^image\//.test(got.headers.get('content-type') ?? '')) {
+    pass(`image delivered over HTTPS (${got.headers.get('content-type')}, ${(await got.arrayBuffer()).byteLength} bytes)`);
+  } else {
+    fail(`delivery returned ${got.status} ${got.headers.get('content-type')}`);
+  }
   await cloudinaryProvider.client.destroy(publicId);
   pass('test image deleted');
 } catch (err) {

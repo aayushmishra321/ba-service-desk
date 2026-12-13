@@ -507,9 +507,13 @@ function SecurityCard({ profile, onChanged }: { profile: Profile; onChanged: () 
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
-  useEffect(() => {
+  // After the first submit, re-check the fields as the user edits them.
+  const [checked, setChecked] = useState('');
+  const checkKey = submitted ? JSON.stringify([current, next, confirm]) : '';
+  if (checkKey !== checked) {
+    setChecked(checkKey);
     if (submitted) setErrors(passwordProblems(current, next, confirm));
-  }, [current, next, confirm, submitted]);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -586,7 +590,9 @@ function EditProfileDialog({ open, onOpenChange, profile, onSaved }: { open: boo
   const fileInput = useRef<HTMLInputElement>(null);
 
   // Reset to the saved values each time the dialog opens.
-  useEffect(() => {
+  const [seen, setSeen] = useState({ open: false, profile });
+  if (seen.open !== open || seen.profile !== profile) {
+    setSeen({ open, profile });
     if (open) {
       setForm({ name: profile.name, phone: profile.phone ?? '', bio: profile.bio ?? '' });
       setPhoto(null);
@@ -595,7 +601,7 @@ function EditProfileDialog({ open, onOpenChange, profile, onSaved }: { open: boo
       setServerError(null);
       setConfirmDiscard(false);
     }
-  }, [open, profile]);
+  }
   // Free the preview object URL when it is replaced or discarded.
   useEffect(() => () => (photo ? URL.revokeObjectURL(photo.previewUrl) : undefined), [photo]);
 

@@ -110,14 +110,14 @@ describe('API integration', { skip, concurrency: false }, async () => {
       assert.equal(r.status, 201, JSON.stringify(r.body));
       ids[key] = r.body.data.id;
     };
-    for (const k of ['sysWarranty', 'sysAmc', 'sysPaid', 'sysNone', 'sysA', 'sysB', 'sysC', 'sysD', 'sysE', 'sysF']) {
+    for (const k of ['sysWarranty', 'sysAmc', 'sysPaid', 'sysNone', 'sysA', 'sysB', 'sysC', 'sysD', 'sysE', 'sysF', 'sysG', 'sysH', 'sysI']) {
       await sys(k, 'LIGHTING_AUTOMATION');
     }
     const contract = async (key: string, contractType: string, startDate: string, endDate: string) => {
       const r = await coord.post(`/api/systems/${ids[key]}/contracts`, { contractType, startDate, endDate });
       assert.equal(r.status, 201, JSON.stringify(r.body));
     };
-    for (const k of ['sysWarranty', 'sysA', 'sysB', 'sysC', 'sysD', 'sysE', 'sysF']) await contract(k, 'WARRANTY', day(-30), day(300));
+    for (const k of ['sysWarranty', 'sysA', 'sysB', 'sysC', 'sysD', 'sysE', 'sysF', 'sysG', 'sysH', 'sysI']) await contract(k, 'WARRANTY', day(-30), day(300));
     await contract('sysAmc', 'AMC', day(-10), day(200));
     await contract('sysPaid', 'WARRANTY', day(-400), day(-35));
   });
@@ -287,6 +287,54 @@ describe('API integration', { skip, concurrency: false }, async () => {
     r = await coord.post(`/api/complaints/${id}/reopen`, { version: v(r), reason: 'Same issue returned' });
     assert.equal(r.body.data.status, 'REOPENED');
     assert.equal(r.body.data.closedAt, null);
+  });
+
+  it('an acceptance from before a reopen cannot close the complaint again', async () => {
+    const { id, version } = await register('sysG');
+    await toInProgress(id, version);
+    let r = await completeVisit(tech1, id);
+    r = await tech1.post(`/api/complaints/${id}/resolve`, { version: v(r) });
+    r = await coord.post(`/api/complaints/${id}/confirmations`, { version: v(r), outcome: 'ACCEPTED', method: 'PHONE', closeNow: false });
+    assert.equal(r.body.data.status, 'RESOLVED');
+    r = await coord.post(`/api/complaints/${id}/reopen`, { version: v(r), reason: 'Customer called back: fault returned' });
+    assert.equal(r.body.data.status, 'REOPENED');
+    const ver = await toInProgress(id, v(r));
+    r = await completeVisit(tech1, id);
+    r = await tech1.post(`/api/complaints/${id}/resolve`, { version: v(r) });
+    assert.equal(r.body.data.status, 'RESOLVED');
+    r = await coord.post(`/api/complaints/${id}/close`, { version: v(r) });
+    assert.equal(r.status, 422, 'the earlier acceptance belongs to the first resolution');
+    assert.equal(r.body.error.code, 'CONFIRMATION_REQUIRED');
+    assert.ok(ver > version);
+  });
+
+  it('work cannot be held before acceptance, and a pending technician can accept while the job waits for an estimate', async () => {
+    const { id, version } = await register('sysH');
+    let r = await coord.post(`/api/complaints/${id}/assign`, { version, technicianId: ids.tech1 });
+    const held = await coord.post(`/api/complaints/${id}/hold`, { version: v(r), holdReason: 'OTHER', reason: 'Customer away this week' });
+    assert.equal(held.status, 422);
+    assert.equal(held.body.error.code, 'ASSIGNMENT_NOT_ACCEPTED');
+    r = await coord.post(`/api/complaints/${id}/estimates`, { version: v(r), amount: 1200, description: 'Extra parts not covered' });
+    assert.equal(r.body.data.status, 'ON_HOLD');
+    const approvalId = r.body.data.approvals[0].id;
+    r = await tech1.post(`/api/complaints/${id}/respond`, { version: v(r), decision: 'ACCEPT' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.data.status, 'ON_HOLD');
+    r = await coord.post(`/api/complaints/${id}/estimates/${approvalId}/decision`, { version: v(r), decision: 'APPROVED', method: 'PHONE' });
+    r = await tech1.post(`/api/complaints/${id}/resume`, { version: v(r) });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.data.status, 'IN_PROGRESS');
+  });
+
+  it('coverage changed to paid after assignment still needs an approved estimate before work starts', async () => {
+    const { id, version } = await register('sysI');
+    let r = await coord.post(`/api/complaints/${id}/assign`, { version, technicianId: ids.tech1 });
+    r = await tech1.post(`/api/complaints/${id}/respond`, { version: v(r), decision: 'ACCEPT' });
+    r = await coord.post(`/api/complaints/${id}/coverage`, { version: v(r), classification: 'PAID_SERVICE', reason: 'Warranty voided by water damage' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const start = await tech1.post(`/api/complaints/${id}/start`, { version: v(r) });
+    assert.equal(start.status, 422);
+    assert.equal(start.body.error.code, 'APPROVAL_REQUIRED');
   });
 
   it('escalation is recorded once and logged', async () => {

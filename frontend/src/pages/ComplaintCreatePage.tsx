@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CoverageBadge, PageHeader, RefLink, StatusBadge, useToast } from '@/components/shared';
 import { Alert, Button, Card, CardBody, CardHeader, FormField, Input, Select, Textarea } from '@/components/ui/primitives';
@@ -31,8 +31,8 @@ export function ComplaintCreatePage() {
   const [term, setTerm] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [customerId, setCustomerId] = useState(params.get('customerId') ?? '');
-  const [propertyId, setPropertyId] = useState('');
-  const [systemId, setSystemId] = useState('');
+  const [pickedPropertyId, setPropertyId] = useState('');
+  const [pickedSystemId, setPickedSystemId] = useState('');
   const [form, setForm] = useState({ source: 'PHONE', category: 'NOT_WORKING', priority: 'MEDIUM' as Priority, description: '' });
   const [relatedId, setRelatedId] = useState('');
   const [ack, setAck] = useState(false);
@@ -41,21 +41,19 @@ export function ComplaintCreatePage() {
 
   const customers = useApi<CustomerOption[]>(searchTerm ? `/customers${qs({ search: searchTerm, pageSize: 10 })}` : null);
   const customer = useApi<CustomerDetail>(customerId ? `/customers/${customerId}` : null);
-  const precheck = useApi<Precheck>(systemId ? `/complaints/precheck?installedSystemId=${systemId}` : null);
-  const property = customer.data?.properties.find((p) => p.id === propertyId);
-
   // Pre-select when the customer has only one property / one system.
-  useEffect(() => {
-    const props = customer.data?.properties ?? [];
-    if (props.length === 1 && !propertyId) setPropertyId(props[0]!.id);
-  }, [customer.data, propertyId]);
-  useEffect(() => {
-    if (property && property.systems.length === 1 && !systemId) setSystemId(property.systems[0]!.id);
-  }, [property, systemId]);
-  useEffect(() => {
+  const properties = customer.data?.id === customerId ? customer.data.properties : [];
+  const propertyId = pickedPropertyId || (properties.length === 1 ? properties[0]!.id : '');
+  const property = properties.find((p) => p.id === propertyId);
+  const systemId = pickedSystemId || (property?.systems.length === 1 ? property.systems[0]!.id : '');
+  const precheck = useApi<Precheck>(systemId ? `/complaints/precheck?installedSystemId=${systemId}` : null);
+  // A different system starts with a clean duplicate acknowledgement and no repeat link.
+  const [ackSystemId, setAckSystemId] = useState(systemId);
+  if (ackSystemId !== systemId) {
+    setAckSystemId(systemId);
     setAck(false);
     setRelatedId('');
-  }, [systemId]);
+  }
 
   const duplicates = precheck.data?.duplicates ?? [];
   const fieldError = (f: string) => error?.fieldErrors.find((e) => e.field === f)?.message;
@@ -155,7 +153,7 @@ export function ComplaintCreatePage() {
                       onClick={() => {
                         setCustomerId('');
                         setPropertyId('');
-                        setSystemId('');
+                        setPickedSystemId('');
                       }}
                     >
                       Change customer
@@ -168,7 +166,7 @@ export function ComplaintCreatePage() {
                         value={propertyId}
                         onChange={(e) => {
                           setPropertyId(e.target.value);
-                          setSystemId('');
+                          setPickedSystemId('');
                         }}
                       >
                         <option value="">Select property…</option>
@@ -180,7 +178,7 @@ export function ComplaintCreatePage() {
                       </Select>
                     </FormField>
                     <FormField label="Affected system" htmlFor="system" error={fieldError('installedSystemId')}>
-                      <Select id="system" value={systemId} onChange={(e) => setSystemId(e.target.value)} disabled={!property}>
+                      <Select id="system" value={systemId} onChange={(e) => setPickedSystemId(e.target.value)} disabled={!property}>
                         <option value="">Select system…</option>
                         {property?.systems.map((s) => (
                           <option key={s.id} value={s.id}>

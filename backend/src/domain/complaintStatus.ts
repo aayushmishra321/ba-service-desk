@@ -150,6 +150,23 @@ export function guardResume(approvalStatus: ApprovalStatus): void {
   }
 }
 
+/**
+ * Chargeable work needs an approved estimate even if coverage was changed to paid after the
+ * complaint was assigned. Covered work is not blocked here (see guardResume for pending estimates).
+ */
+export function guardPaidWorkApproved(coverage: CoverageClassification, approvalStatus: ApprovalStatus): void {
+  if (coverage === 'PAID_SERVICE' && approvalStatus !== 'APPROVED') {
+    throw new DomainError('APPROVAL_REQUIRED', 'Paid service needs an approved estimate before work can start.');
+  }
+}
+
+/** A technician can only put work on hold after accepting the assignment. */
+export function guardHoldAfterAcceptance(assignmentStatus: AssignmentStatus | null): void {
+  if (assignmentStatus !== 'ACCEPTED') {
+    throw new DomainError('ASSIGNMENT_NOT_ACCEPTED', 'The technician must accept the assignment before work is put on hold.');
+  }
+}
+
 export function guardResolve(completedVisitsWithWorkNotes: number): void {
   if (completedVisitsWithWorkNotes < 1) {
     throw new DomainError(

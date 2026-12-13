@@ -22,7 +22,7 @@ export const EnvSchema = z.object({
   CLOUDINARY_CLOUD_NAME: blankAsUnset(z.string().regex(/^[a-z0-9_-]+$/i)),
   CLOUDINARY_API_KEY: blankAsUnset(z.string().min(1)),
   CLOUDINARY_API_SECRET: blankAsUnset(z.string().min(1)),
-  CLOUDINARY_FOLDER: z.string().regex(/^[a-z0-9_\/-]+$/i).default('ba-service-desk/avatars'),
+  CLOUDINARY_FOLDER: z.string().regex(/^[a-z0-9_/-]+$/i).default('ba-service-desk/avatars'),
 
   // Forgot-password email (SMTP). Recovery is enabled when SMTP_HOST, SMTP_USER, SMTP_PASS and SMTP_FROM are all set.
   SMTP_HOST: blankAsUnset(z.string().trim().min(1)),

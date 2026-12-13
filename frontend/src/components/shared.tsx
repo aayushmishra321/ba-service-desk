@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Icon, type IconName } from '@/components/icons';
 import { Alert, Badge, Button, Skeleton, type Tone } from '@/components/ui/primitives';
@@ -99,8 +99,9 @@ export function Avatar({
   tone?: 'light' | 'dark';
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
+  // Remember which URL failed so a new photo is tried again.
+  const [failedSrc, setFailedSrc] = useState<string | null | undefined>(null);
+  const failed = failedSrc === src;
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -110,7 +111,7 @@ export function Avatar({
   const dims = { sm: 'size-7 text-[11px]', md: 'size-9 text-xs', lg: 'size-11 text-sm', xl: 'size-28 text-3xl' }[size];
   const url = assetUrl(src);
   if (url && !failed) {
-    return <img src={url} alt="" onError={() => setFailed(true)} className={cn('shrink-0 rounded-full object-cover ring-1 ring-white', dims, className)} />;
+    return <img src={url} alt="" onError={() => setFailedSrc(src)} className={cn('shrink-0 rounded-full object-cover ring-1 ring-white', dims, className)} />;
   }
   return (
     <span

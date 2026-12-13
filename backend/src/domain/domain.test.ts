@@ -6,6 +6,8 @@ import {
   assertTransition,
   guardAssign,
   guardClose,
+  guardHoldAfterAcceptance,
+  guardPaidWorkApproved,
   guardIsAssignedTechnician,
   guardReopenClosed,
   guardResolve,
@@ -136,6 +138,19 @@ describe('action guards', () => {
     assert.equal(code(() => guardResume('APPROVED')), 'OK');
     assert.equal(code(() => guardResume('REJECTED')), 'OK'); // continue on approved scope only
     assert.equal(code(() => guardResume('NOT_REQUIRED')), 'OK');
+  });
+
+  it('paid work cannot start or resume without an approved estimate, even if coverage changed later', () => {
+    assert.equal(code(() => guardPaidWorkApproved('PAID_SERVICE', 'NOT_REQUIRED')), 'APPROVAL_REQUIRED');
+    assert.equal(code(() => guardPaidWorkApproved('PAID_SERVICE', 'REJECTED')), 'APPROVAL_REQUIRED');
+    assert.equal(code(() => guardPaidWorkApproved('PAID_SERVICE', 'APPROVED')), 'OK');
+    assert.equal(code(() => guardPaidWorkApproved('UNDER_WARRANTY', 'NOT_REQUIRED')), 'OK');
+  });
+
+  it('work can only be put on hold after the technician accepted', () => {
+    assert.equal(code(() => guardHoldAfterAcceptance('PENDING')), 'ASSIGNMENT_NOT_ACCEPTED');
+    assert.equal(code(() => guardHoldAfterAcceptance(null)), 'ASSIGNMENT_NOT_ACCEPTED');
+    assert.equal(code(() => guardHoldAfterAcceptance('ACCEPTED')), 'OK');
   });
 
   it('reassignment checks only the new technician, not the approval state', () => {

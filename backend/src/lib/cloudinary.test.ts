@@ -44,7 +44,8 @@ describe('CloudinaryClient.upload', () => {
     assert.equal(fields.api_key, 'key123');
     assert.ok(fields.file!.startsWith('data:image/png;base64,'));
     assert.equal(Object.values(fields).some((v) => v.includes(SECRET)), false, 'secret must never be sent');
-    const { api_key: _k, signature, file: _f, ...signed } = fields;
+    const { signature } = fields;
+    const signed = Object.fromEntries(Object.entries(fields).filter(([k]) => !['api_key', 'signature', 'file'].includes(k)));
     assert.equal(signature, cloudinarySignature(signed, SECRET));
     assert.ok(out.url.startsWith('https://'));
     assert.ok(out.publicId.startsWith('ba-service-desk/avatars/'));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
 import { Alert, Button, FormField, Input, Select, Textarea } from '@/components/ui/primitives';
 import { ApiError } from '@/lib/api';
@@ -14,11 +14,15 @@ export function ActionDialog({ action, onClose, onSubmit }: { action: FormSpec |
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!action) return;
-    setValues(Object.fromEntries(action.fields.map((f) => [f.name, f.initial ?? (f.type === 'checkbox' ? false : '')])));
-    setError(null);
-  }, [action]);
+  // Reset the form whenever a different action is opened.
+  const [shown, setShown] = useState<FormSpec | null>(null);
+  if (action !== shown) {
+    setShown(action);
+    if (action) {
+      setValues(Object.fromEntries(action.fields.map((f) => [f.name, f.initial ?? (f.type === 'checkbox' ? false : '')])));
+      setError(null);
+    }
+  }
 
   if (!action) return null;
   const visible = action.fields.filter((f) => !f.showIf || f.showIf(values));

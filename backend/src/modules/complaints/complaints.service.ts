@@ -6,6 +6,8 @@ import {
   assertTransition,
   guardAssign,
   guardClose,
+  guardHoldAfterAcceptance,
+  guardPaidWorkApproved,
   guardIsAssignedTechnician,
   guardReopenClosed,
   guardResolve,
@@ -315,10 +317,11 @@ function allowedActions(
   const canWork = isStaff || isMine;
   if (canWork && ['ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'].includes(c.status)) actions.push('scheduleVisit');
   if (canWork && !terminal) actions.push('updateVisit');
-  if (canWork && (c.status === 'ASSIGNED' || c.status === 'IN_PROGRESS')) actions.push('hold');
+  if (canWork && (c.status === 'IN_PROGRESS' || (c.status === 'ASSIGNED' && active?.status === 'ACCEPTED'))) actions.push('hold');
   if (canWork && c.status === 'ON_HOLD') actions.push('resume');
   if (actor.role === 'TECHNICIAN' && isMine) {
     if (c.status === 'ASSIGNED' && active?.status === 'PENDING') actions.push('acceptAssignment', 'rejectAssignment');
+    if (c.status === 'ON_HOLD' && active?.status === 'PENDING') actions.push('acceptAssignment');
     if (c.status === 'ASSIGNED' && active?.status === 'ACCEPTED') actions.push('start');
     if (c.status === 'IN_PROGRESS') actions.push('resolve');
   }
@@ -334,6 +337,8 @@ interface TimelineEvent {
 }
 
 const named = { select: { name: true } } as const;
+// Used only for its type below.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const timelineInclude = {
   statusHistory: { include: { changedBy: named } },
   assignments: { include: { technician: named, assignedBy: named } },
@@ -657,10 +662,13 @@ export async function respondToAssignment(id: string, input: z.infer<typeof S.Re
     const c = await loadForUpdate(tx, id, input.version, actor);
     guardIsAssignedTechnician(actor.id, c.currentTechnicianId);
     const a = await activeAssignment(tx, c.id);
-    if (!a || a.technicianId !== actor.id || a.status !== 'PENDING' || c.status !== 'ASSIGNED') {
+    if (!a || a.technicianId !== actor.id || a.status !== 'PENDING' || (c.status !== 'ASSIGNED' && c.status !== 'ON_HOLD')) {
       businessRule('There is no pending assignment for you on this complaint.');
     }
     const now = new Date();
+    if (input.decision === 'REJECT' && c.status === 'ON_HOLD') {
+      businessRule('This complaint is on hold. Ask the coordinator to reassign it.');
+    }
     if (input.decision === 'ACCEPT') {
       await tx.complaintAssignment.update({ where: { id: a.id }, data: { status: 'ACCEPTED', respondedAt: now } });
       await commit(tx, c, actor, { data: { firstRespondedAt: c.firstRespondedAt ?? now } });
@@ -684,6 +692,7 @@ export async function startWork(id: string, expectedVersion: number, actor: Auth
     const a = await activeAssignment(tx, c.id);
     guardStartWork(a?.status ?? null);
     guardResume(c.approvalStatus);
+    guardPaidWorkApproved(c.coverageClassification, c.approvalStatus);
     await commit(tx, c, actor, { to: 'IN_PROGRESS' });
   });
 }
@@ -693,6 +702,7 @@ export async function hold(id: string, input: z.infer<typeof S.HoldBody>, actor:
     const c = await loadForUpdate(tx, id, input.version, actor);
     assertTransition(c.status, 'ON_HOLD', actor.role, input.reason);
     if (actor.role === 'TECHNICIAN') guardIsAssignedTechnician(actor.id, c.currentTechnicianId);
+    guardHoldAfterAcceptance((await activeAssignment(tx, c.id))?.status ?? null);
     await commit(tx, c, actor, { to: 'ON_HOLD', reason: input.reason, data: { holdReason: input.holdReason } });
   });
 }
@@ -703,6 +713,7 @@ export async function resume(id: string, expectedVersion: number, actor: AuthUse
     assertTransition(c.status, 'IN_PROGRESS', actor.role);
     if (actor.role === 'TECHNICIAN') guardIsAssignedTechnician(actor.id, c.currentTechnicianId);
     guardResume(c.approvalStatus);
+    guardPaidWorkApproved(c.coverageClassification, c.approvalStatus);
     const a = await activeAssignment(tx, c.id);
     guardStartWork(a?.status ?? null);
     await commit(tx, c, actor, { to: 'IN_PROGRESS', data: { holdReason: null } });
@@ -759,7 +770,12 @@ export async function close(id: string, input: z.infer<typeof S.CloseBody>, acto
   return prisma.$transaction(async (tx) => {
     const c = await loadForUpdate(tx, id, input.version, actor);
     assertTransition(c.status, 'CLOSED', actor.role);
-    const latest = await tx.resolutionConfirmation.findFirst({ where: { complaintId: c.id }, orderBy: { createdAt: 'desc' } });
+    // Only a confirmation recorded since the technician last marked it resolved counts; an acceptance
+    // from before a reopen must not close the complaint again.
+    const latest = await tx.resolutionConfirmation.findFirst({
+      where: { complaintId: c.id, ...(c.resolvedAt ? { createdAt: { gte: c.resolvedAt } } : {}) },
+      orderBy: { createdAt: 'desc' },
+    });
     const { overridden } = guardClose({ latestConfirmation: latest?.outcome ?? null, role: actor.role, overrideReason: input.adminOverrideReason });
     await commit(tx, c, actor, {
       to: 'CLOSED',
