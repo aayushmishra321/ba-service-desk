@@ -1,0 +1,22 @@
+erDiagram
+    direction TB
+    customers ||--o{ properties : owns
+    properties ||--o{ installed_systems : contains
+    installed_systems ||--o{ service_contracts : "has coverage"
+    installed_systems ||--o{ complaints : "is affected by"
+    service_contracts |o--o{ complaints : "is applied to"
+    complaints |o--o{ complaints : "links to repeats"
+    complaints ||--o{ complaint_assignments : "has assignments"
+    complaints ||--o{ service_visits : "has visits"
+    complaints ||--o{ complaint_status_history : "has status history"
+    complaints ||--o{ service_approvals : "has estimates"
+    complaints ||--o{ resolution_confirmations : "has customer responses"
+    complaints |o--o{ activity_log : "is referenced by"
+    users ||--o{ complaint_assignments : "receives assignments"
+    users ||--o{ password_reset_tokens : "has reset links"
+    users ||--o{ activity_log : acts
+    sla_targets {
+        enum priority PK
+        int response_minutes
+        int resolution_minutes
+    }

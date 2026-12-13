@@ -1,0 +1,32 @@
+stateDiagram-v2
+    direction TB
+    state "Awaiting Approval" as AWAITING_APPROVAL
+    state "In Progress" as IN_PROGRESS
+    state "On Hold" as ON_HOLD
+    [*] --> Open
+    Open --> AWAITING_APPROVAL: Estimate raised
+    AWAITING_APPROVAL --> Open: Approved
+    Open --> Assigned
+    Assigned --> Open: Rejected
+    Assigned --> Reopened: Rejected after reopening
+    Assigned --> Assigned: Reassigned
+    Assigned --> IN_PROGRESS: Accepted technician starts
+    Assigned --> ON_HOLD
+    IN_PROGRESS --> ON_HOLD
+    ON_HOLD --> IN_PROGRESS: Cleared
+    IN_PROGRESS --> Assigned
+    ON_HOLD --> Assigned
+    IN_PROGRESS --> Resolved: Completed visit
+    Resolved --> Closed: Accepted or admin override
+    Resolved --> Reopened
+    Closed --> Reopened: Within 30 days
+    Reopened --> Assigned
+    Reopened --> AWAITING_APPROVAL
+    state "Cancelled" as Cancelled
+    Open --> Cancelled
+    AWAITING_APPROVAL --> Cancelled
+    Assigned --> Cancelled
+    IN_PROGRESS --> Cancelled
+    ON_HOLD --> Cancelled
+    Reopened --> Cancelled
+    Cancelled --> [*]

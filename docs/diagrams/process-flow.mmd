@@ -1,0 +1,36 @@
+flowchart TD
+    intake["Customer calls or messages<br/>Coordinator checks the system history"]
+    open["Register complaint<br/>Save reference, priority and coverage"]
+    cover{"Coverage confirmed?"}
+    verify["Coordinator verifies or overrides coverage"]
+    paid{"Paid work?"}
+    quote["Record estimate and customer decision"]
+    decline["Revise estimate or cancel with reason"]
+    queue["Wait for an available technician<br/>Staff can escalate overdue work"]
+    assigned["Assign technician"]
+    work["Accepted technician starts work<br/>Record one or more visits"]
+    hold["Put on hold with a reason"]
+    resolved["Mark Resolved<br/>Coordinator follows up"]
+    closed["Coordinator or admin closes"]
+    reopened["Reopen and return to the queue"]
+    intake -->|New case| open --> cover
+    intake -->|Eligible repeat| reopened
+    cover -->|Needs review| verify --> paid
+    cover -->|Yes| paid
+    paid -->|No| queue
+    paid -->|Yes| quote
+    quote -->|Approved| queue
+    quote -->|Declined| decline
+    queue --> assigned
+    assigned -->|Rejects| queue
+    assigned -->|Accepts| work
+    work -->|Blocked| hold
+    hold -->|Cleared| work
+    work -->|Completed visit| resolved
+    resolved -->|No reply: log attempt| resolved
+    resolved -->|Customer accepts| closed
+    resolved -->|Customer rejects| reopened --> queue
+    classDef stage fill:#eef5fc,stroke:#3b668e,color:#18364e
+    classDef outcome fill:#edf7ef,stroke:#41835d,color:#1d5034
+    class intake,open,queue,assigned,work,resolved stage
+    class closed,reopened outcome
